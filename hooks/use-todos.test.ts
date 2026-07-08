@@ -128,6 +128,98 @@ describe("useTodos 카테고리", () => {
   });
 });
 
+describe("useTodos 편집/토글/삭제", () => {
+  it("editTodo는 텍스트를 trim하여 반영한다", () => {
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo("청소");
+    });
+    const id = result.current.todos[0].id;
+
+    act(() => {
+      result.current.editTodo(id, "  방청소  ");
+    });
+
+    expect(result.current.todos[0].text).toBe("방청소");
+  });
+
+  it("editTodo에 빈 문자열(공백 포함)을 전달하면 해당 항목을 삭제한다", () => {
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo("장보기");
+    });
+    const id = result.current.todos[0].id;
+
+    act(() => {
+      result.current.editTodo(id, "   ");
+    });
+
+    expect(result.current.todos).toHaveLength(0);
+  });
+
+  it("toggleTodo는 해당 id의 완료 상태만 토글한다", () => {
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo("할 일 A");
+      result.current.addTodo("할 일 B");
+    });
+    const [idB, idA] = result.current.todos.map((t) => t.id);
+
+    act(() => {
+      result.current.toggleTodo(idB);
+    });
+
+    expect(result.current.todos.find((t) => t.id === idB)?.completed).toBe(
+      true
+    );
+    expect(result.current.todos.find((t) => t.id === idA)?.completed).toBe(
+      false
+    );
+  });
+
+  it("deleteTodo는 해당 id의 항목만 제거한다", () => {
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo("할 일 A");
+      result.current.addTodo("할 일 B");
+    });
+    const [idB] = result.current.todos.map((t) => t.id);
+
+    act(() => {
+      result.current.deleteTodo(idB);
+    });
+
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0].text).toBe("할 일 A");
+  });
+
+  it("toggleTodo/deleteTodo 결과는 localStorage에 저장된다", async () => {
+    const { result } = renderHook(() => useTodos());
+
+    act(() => {
+      result.current.addTodo("할 일 A");
+      result.current.addTodo("할 일 B");
+    });
+    const [idB, idA] = result.current.todos.map((t) => t.id);
+
+    act(() => {
+      result.current.toggleTodo(idB);
+      result.current.deleteTodo(idA);
+    });
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("todos") ?? "[]");
+      expect(stored).toHaveLength(1);
+      expect(stored[0].id).toBe(idB);
+      expect(stored[0].completed).toBe(true);
+    });
+  });
+});
+
 describe("useTodos 손상 데이터 보호", () => {
   it("파싱할 수 없는 저장값을 빈 배열로 덮어쓰지 않는다", async () => {
     localStorage.setItem("todos", "{이건 JSON이 아님");
